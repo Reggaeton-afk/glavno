@@ -178,6 +178,10 @@ label.f input,label.f select{display:block;width:100%;margin-top:4px;background:
   padding:10px 16px;border-radius:14px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 32px);z-index:10}
 .toast button{font-weight:800;text-decoration:underline;color:inherit;min-height:32px}
 [hidden]{display:none!important}
+/* inside another page's frame, downloads, sharing and confirm boxes are blocked, so those controls are not offered */
+.framed :is([data-a="backup"],[data-a="restore"],[data-a="wipe"],[data-a="invite"],[data-a="shareWeek"],[data-a="challenge"],[data-x="extra"],.files,.full-only){display:none!important}
+.framed-only{display:none}
+.framed .framed-only{display:block}
 @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
 </style>
 </head>
@@ -473,6 +477,7 @@ function parseIcs(text){
 }
 
 /* ---------- ui helpers ---------- */
+if(self!==top) document.documentElement.classList.add('framed');
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon = p => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
@@ -607,8 +612,8 @@ function viewCal(){
     <div class="cols"><div class="stick"><div class="month">${g}</div></div><div>
       ${sec(`${DAYS[wd(sel)]}, ${niceDate(sel)}`,'','', (ev.length||ts.length)?list([...ev.map(e=>eventRow(e,sel)),...ts.map(taskRow)]):'<p class="empty">Slobodan dan. Dodaj nešto ispod.</p>')}
       <div class="row gap"><button type="button" class="btn primary" data-a="newEvent">Novi događaj</button><button type="button" class="btn" data-a="newTask">Nova obaveza</button></div>
-      ${sec('Kalendar na telefonu','','',`<p class="muted">Prenesi događaje u Google ili Apple kalendar, ili ih uvezi odatle preko .ics fajla.</p>
-        <div class="row"><button type="button" class="btn" data-a="exportIcs">Izvezi .ics</button><button type="button" class="btn" data-a="importIcs">Uvezi .ics</button></div>`)}
+      <div class="files">${sec('Kalendar na telefonu','','',`<p class="muted">Prenesi događaje u Google ili Apple kalendar, ili ih uvezi odatle preko .ics fajla.</p>
+        <div class="row"><button type="button" class="btn" data-a="exportIcs">Izvezi .ics</button><button type="button" class="btn" data-a="importIcs">Uvezi .ics</button></div>`)}</div>
     </div></div>`;
 }
 
@@ -741,8 +746,9 @@ function settings(){
   openForm('Postavke',
     field('Tvoje ime','name',S.name,'text','maxlength="40"')+
     `<strong>Izgled</strong>`+chips('theme','radio',[['auto','Kao telefon'],['light','Svijetlo'],['dark','Tamno']],[S.theme])+
-    (standalone?'':`<p class="muted"><b>Na početni ekran.</b> iPhone: u Safariju dugme za dijeljenje, pa „Dodaj na početni ekran“. Android: meni u Chromeu, pa „Dodaj na početni ekran“.</p>`)+
-    `<p class="muted">Sve se čuva samo na ovom uređaju. Povremeno sačuvaj kopiju.${storageOk?'':' <b>Ovaj pregledač trenutno ne čuva podatke.</b>'}</p>
+    (standalone?'':`<p class="muted full-only"><b>Na početni ekran.</b> iPhone: u Safariju dugme za dijeljenje, pa „Dodaj na početni ekran“. Android: meni u Chromeu, pa „Dodaj na početni ekran“.</p>`)+
+    `<p class="muted framed-only">Ovo je probna verzija. Dijeljenje, kopije i kalendarski fajlovi rade kad Ritam bude postavljen na internet.</p>
+     <p class="muted full-only">Sve se čuva samo na ovom uređaju. Povremeno sačuvaj kopiju.${storageOk?'':' <b>Ovaj pregledač trenutno ne čuva podatke.</b>'}</p>
      <div class="row"><button type="button" class="btn" data-a="backup">Sačuvaj kopiju</button><button type="button" class="btn" data-a="restore">Vrati iz kopije</button>
      <button type="button" class="btn" data-a="invite">Pokloni prijatelju</button><button type="button" class="btn danger" data-a="wipe">Obriši sve</button></div>`,
     f => { S.name = f.get('name').trim().slice(0,40); S.theme = f.get('theme'); });
