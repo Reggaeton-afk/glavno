@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; manifest-src data:; base-uri 'none'; form-action 'none'">
 <title>Ritam</title>
-<meta name="claude:search" content="Ritam je planer navika, obaveza, kalendara i ciljeva na našem jeziku. Dan je prikazan kao krug od 24 sata, a navike se označavaju jednim dodirom. Habit tracker i dnevni planer za telefon i računar.">
+<meta name="claude:search" content="Ritam je kućni panel i planer: navike, obaveze, kalendar, ciljevi, jela, kupovina i troškovi na našem jeziku. Dan je prikazan kao krug od 24 sata, a navike se označavaju jednim dodirom. Habit tracker i dnevni planer za telefon i računar.">
 <meta name="description" content="Navike, obaveze, kalendar i ciljevi na jednom mjestu. Podaci ostaju na tvom telefonu.">
 <meta name="theme-color" content="#E9EDF8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -175,6 +175,32 @@ label.f input,label.f select{display:block;width:100%;margin-top:4px;background:
 .actions .left{margin-right:auto}
 .muted{color:var(--soft);margin-bottom:12px}
 
+.seg{display:flex;gap:4px;background:var(--card);border-radius:16px;padding:4px;margin-bottom:16px}
+.seg button{flex:1;min-height:42px;border-radius:12px;font-weight:600;color:var(--soft)}
+.seg button[aria-pressed="true"]{background:var(--blue);color:var(--on-blue)}
+.quote{display:block;width:100%;text-align:left;font-size:clamp(1.35rem,5.5vw,1.8rem);font-weight:600;line-height:1.25;letter-spacing:-.01em;background:#171A45;color:#EEF0FF;border-radius:24px;padding:22px 20px;margin-bottom:16px;overflow-wrap:anywhere}
+.panel{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tile{background:var(--card);border-radius:20px;padding:14px;text-align:left;min-height:112px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+.tile span{color:var(--soft);font-size:.9rem}
+.tile b{font-size:1.35rem;line-height:1.15}
+.tile small{color:var(--soft)}
+.tile.wide{grid-column:1/-1;min-height:0}
+.tile .bar{margin:4px 0 0;width:100%}
+.bar i.over{background:var(--bad)}
+.feel{background:var(--card);border-radius:20px;padding:10px 8px;margin-top:12px}
+.feel p{color:var(--soft);font-size:.9rem;padding:0 6px}
+.feel .moods{padding:0}
+.energy{display:flex;gap:6px;padding:4px 6px}
+.energy button{flex:1;height:44px;border-radius:12px;background:var(--bg);font-weight:600}
+.energy button.on{background:var(--sun);color:#171A45}
+@media (min-width:860px){ .panel{grid-template-columns:repeat(4,minmax(0,1fr))} }
+.slot{display:flex;gap:10px;align-items:center;width:100%;text-align:left;min-height:44px}
+.slot span{width:70px;flex:none;color:var(--soft);font-size:.9rem}
+.day{background:var(--card);border-radius:20px;padding:10px 14px;margin-bottom:8px}
+.day.today{box-shadow:inset 0 0 0 2px var(--blue)}
+.sum{font-size:2.2rem;font-weight:800;line-height:1.1}
+textarea.area{display:block;width:100%;margin-top:4px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:130px;font-weight:400}
+nav button{min-width:0;padding:6px 2px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:14px;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 32px);z-index:10}
 .toast button{font-weight:800;text-decoration:underline;color:inherit;min-height:32px}
@@ -218,7 +244,8 @@ const KEY = 'ritam.v1';
 const COLORS = ['#3340D6','#E59A00','#128A72','#D6455D','#8246C9','#1877B8'];
 const MOODS = ['😞','😕','😐','🙂','😄'];
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const blank = () => ({v:1, name:'', theme:'auto', started:false, habits:[], tasks:[], events:[], goals:[], days:{}});
+const blank = () => ({v:1, name:'', theme:'auto', started:false, habits:[], tasks:[], events:[], goals:[], days:{},
+  meals:[], plan:{}, shop:[], prices:{}, bought:{}, expenses:[], quotes:[], budget:0, cur:'€'});
 
 const str = (x,max=120) => typeof x==='string' ? x.slice(0,max) : '';
 const isDate = x => typeof x==='string' && /^\d{4}-\d{2}-\d{2}$/.test(x) && ymd(parseD(x))===x;
@@ -250,7 +277,17 @@ function normalize(raw){
   });
   s.goals = list('goals').map(g=>({id:ident(g.id), title:str(g.title)||'Cilj', due:isDate(g.due)?g.due:'',
     steps:(Array.isArray(g.steps)?g.steps:[]).filter(x=>x&&typeof x==='object').map(x=>({id:ident(x.id), title:str(x.title)||'Korak', done:!!x.done}))}));
-  for(const [k,v] of Object.entries(o.days||{})) if(isDate(k) && v) s.days[k] = {mood:int(v.mood,0,5,0), note:str(v.note,2000)};
+  for(const [k,v] of Object.entries(o.days||{})) if(isDate(k) && v) s.days[k] = {mood:int(v.mood,0,5,0), energy:int(v.energy,0,5,0), note:str(v.note,2000)};
+  const num = (x,max) => Number.isFinite(+x) && +x>0 ? Math.min(max,+x) : 0;
+  s.meals = list('meals').map(m=>({id:ident(m.id), name:str(m.name,80)||'Jelo',
+    ing:(Array.isArray(m.ing)?m.ing:[]).filter(x=>x&&str(x.n).trim()).slice(0,60).map(x=>({n:str(x.n,60), q:num(x.q,1e6), u:str(x.u,12)}))}));
+  for(const [k,v] of Object.entries(o.plan||{})) if(isDate(k) && v) s.plan[k] = {b:str(v.b,200), l:str(v.l,200), d:str(v.d,200)};
+  s.shop = list('shop').map(x=>({id:ident(x.id), n:str(x.n,60)||'Stavka', q:num(x.q,1e6), u:str(x.u,12), done:!!x.done, week:isDate(x.week)?x.week:''}));
+  for(const [k,v] of Object.entries(o.prices||{})) if(v && num(v.p,1e9)) s.prices[str(k,80)] = {p:Math.round(num(v.p,1e9)), q:num(v.q,1e6)};
+  for(const [w,v] of Object.entries(o.bought||{})) if(isDate(w) && v){ s.bought[w] = {}; for(const [k,q] of Object.entries(v)) s.bought[w][str(k,80)] = num(q,1e7); }
+  s.expenses = list('expenses').map(x=>({id:ident(x.id), date:isDate(x.date)?x.date:today(), cents:Math.round(num(x.cents,1e11)), cat:str(x.cat,30)||'Ostalo', note:str(x.note,120)})).filter(x=>x.cents);
+  s.quotes = (Array.isArray(o.quotes)?o.quotes:[]).map(q=>str(q,200).trim()).filter(Boolean).slice(0,500);
+  s.budget = Math.round(num(o.budget,1e11)); s.cur = ['€','KM','RSD'].includes(o.cur) ? o.cur : '€';
   return s;
 }
 
@@ -486,9 +523,10 @@ const I = {
   today:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   goal:'<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>', stat:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   gear:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', plus:'<path d="M12 5v14M5 12h14"/>',
+  home:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/>', house:'<path d="M4 11l8-7 8 7M6 10v10h12V10"/>',
   left:'<path d="M15 5l-7 7 7 7"/>', right:'<path d="M9 5l7 7-7 7"/>', tick:'<path d="M5 12.5l4.5 4.5L19 7"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>'
 };
-let tab = 'today', sel = today(), month = today().slice(0,7), draft = '', toastTimer, wasFull = false, shownDay = today();
+let tab = 'home', house = 'meals', prog = 'stats', planWeek = '', moneyMonth = '', sel = today(), month = today().slice(0,7), draft = '', toastTimer, wasFull = false, shownDay = today();
 
 function toast(msg, undo){
   const el = $('#toast'); clearTimeout(toastTimer);
@@ -668,9 +706,9 @@ function render(){
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   $('meta[name="theme-color"]').content = bg;
   const focus = document.activeElement, fid = focus?.id;
-  const key = focus?.dataset?.a ? ['a','id','d','v','s'].filter(k=>focus.dataset[k]!==undefined).map(k=>`[data-${k}="${CSS.escape(focus.dataset[k])}"]`).join('') : '';
-  $('#app').innerHTML = ({today:viewToday, cal:viewCal, goals:viewGoals, stats:viewStats})[tab]();
-  $('#nav').innerHTML = [['today','Danas',I.today],['cal','Kalendar',I.cal],['goals','Ciljevi',I.goal],['stats','Pregled',I.stat]]
+  const key = focus?.dataset?.a ? ['a','id','d','v','s','k'].filter(k=>focus.dataset[k]!==undefined).map(k=>`[data-${k}="${CSS.escape(focus.dataset[k])}"]`).join('') : '';
+  $('#app').innerHTML = ({home:viewHome, today:viewToday, house:viewHouse, cal:viewCal, prog:viewProgress})[tab]();
+  $('#nav').innerHTML = [['home','Panel',I.home],['today','Danas',I.today],['house','Kuća',I.house],['cal','Kalendar',I.cal],['prog','Napredak',I.stat]]
     .map(([k,n,p])=>`<button type="button" data-a="tab" data-v="${k}" ${tab===k?'aria-current="page"':''}>${icon(p)}${n}</button>`).join('');
   const again = fid ? document.getElementById(fid) : key ? document.querySelector(key) : null;
   again?.focus({preventScroll:true});
@@ -746,13 +784,14 @@ function settings(){
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   openForm('Postavke',
     field('Tvoje ime','name',S.name,'text','maxlength="40"')+
+    `<strong>Valuta</strong>`+chips('cur','radio',[['€','€'],['KM','KM'],['RSD','RSD']],[S.cur])+
     `<strong>Izgled</strong>`+chips('theme','radio',[['auto','Kao telefon'],['light','Svijetlo'],['dark','Tamno']],[S.theme])+
     (standalone?'':`<p class="muted full-only"><b>Na početni ekran.</b> iPhone: u Safariju dugme za dijeljenje, pa „Dodaj na početni ekran“. Android: meni u Chromeu, pa „Dodaj na početni ekran“.</p>`)+
     `<p class="muted framed-only">Ovo je probna verzija. Dijeljenje, kopije i kalendarski fajlovi rade kad Ritam bude postavljen na internet.</p>
      <p class="muted full-only">Sve se čuva samo na ovom uređaju. Povremeno sačuvaj kopiju.${storageOk?'':' <b>Ovaj pregledač trenutno ne čuva podatke.</b>'}</p>
      <div class="row"><button type="button" class="btn" data-a="backup">Sačuvaj kopiju</button><button type="button" class="btn" data-a="restore">Vrati iz kopije</button>
      <button type="button" class="btn" data-a="invite">Pokloni prijatelju</button><button type="button" class="btn danger" data-a="wipe">Obriši sve</button></div>`,
-    f => { S.name = f.get('name').trim().slice(0,40); S.theme = f.get('theme'); });
+    f => { S.name = f.get('name').trim().slice(0,40); S.theme = f.get('theme'); S.cur = f.get('cur'); });
 }
 
 /* ---------- first visit ---------- */
@@ -835,10 +874,216 @@ async function shareWeek(){
   download(file.name, blob);
 }
 
+/* ---------- home, meals, shopping, money ---------- */
+const dayRec = d => S.days[d] ||= {mood:0, energy:0, note:''};
+const SLOTS = [['b','Doručak'],['l','Ručak'],['d','Večera']];
+const CATS = ['Hrana','Računi','Stan','Prevoz','Zdravlje','Izlasci','Odjeća','Ostalo'];
+const QUOTES = [
+  'Ne moraš sve danas. Dovoljan je jedan korak.', 'Mali red u kući pravi mir u glavi.', 'Popij vodu, pa onda odluči.',
+  'Propušten dan nije propuštena godina.', 'Uradi prvo ono što odlažeš. Ostatak ide lakše.', 'Kuvaj jednostavno, jedi zajedno.',
+  'Umor nije lijenost. Odmori pa nastavi.', 'Pitaj ukućane kako su, i sačekaj odgovor.', 'Ono što zapišeš ne moraš nositi u glavi.',
+  'Danas izaberi jednu stvar i završi je.', 'Kratka šetnja popravlja dug dan.', 'Hvala je najjeftiniji poklon.',
+  'Prije kupovine pogledaj šta već imaš.', 'Dobar san je dio plana.'];
+const STARTER_MEALS = [
+  ['Kajgana i hljeb','6 jaja;1 hljeb;100 g sir'], ['Ovsena kaša s voćem','150 g zobene pahuljice;500 ml mlijeko;2 banana'],
+  ['Piletina s rižom','500 g piletina;250 g riža;2 paprika;1 luk'], ['Pasulj','500 g pasulj;2 luk;2 mrkva;200 g suho meso'],
+  ['Špagete bolonjeze','400 g špagete;400 g mljeveno meso;500 ml paradajz sos;1 luk'], ['Čorba od povrća','3 mrkva;500 g krompir;1 luk;1 veza peršun'],
+  ['Riba i blitva','2 riba;500 g blitva;500 g krompir'], ['Salata s tunom','2 konzerva tuna;1 zelena salata;3 paradajz;1 krastavac'],
+  ['Punjene paprike','8 paprika;500 g mljeveno meso;100 g riža'], ['Sendviči','1 hljeb;200 g šunka;200 g sir;2 paradajz']];
+
+function parseIng(line){
+  let t = String(line).trim().replace(/\s+/g,' '); if(!t) return null;
+  const U = '(kg|g|gr|dag|l|dl|ml|kom|pak|veza|konzerva|konzerve|kašika|kašike|kašičica|glavica|glavice|čen|čena)';
+  let q = 0, u = '', m;
+  if((m = t.match(new RegExp('^(\\d+(?:[.,]\\d+)?) ?(?:'+U+'\\.?(?= )|x(?= ))? (.+)$','i')))){ q = +m[1].replace(',','.'); u = m[2]||''; t = m[3]; }
+  else if((m = t.match(new RegExp('^(.+?) (\\d+(?:[.,]\\d+)?) ?'+U+'?\\.?$','i')))){ t = m[1]; q = +m[2].replace(',','.'); u = m[3]||''; }
+  u = u.toLowerCase();
+  const same = {kom:['',1], gr:['g',1], dag:['g',10], kg:['g',1000], l:['ml',1000], dl:['ml',100], konzerve:['konzerva',1], kašike:['kašika',1], glavice:['glavica',1], čena:['čen',1]};
+  if(same[u]){ q *= same[u][1]; u = same[u][0]; }
+  return {n:t.slice(0,60), q, u};
+}
+const amount = x => !x.q ? '' : x.u==='g'&&x.q>=1000 ? `${+(x.q/1000).toFixed(2)} kg` : x.u==='ml'&&x.q>=1000 ? `${+(x.q/1000).toFixed(2)} l` : `${+x.q.toFixed(2)} ${x.u||'kom'}`;
+const ingLine = x => x.q ? `${amount(x)} ${x.n}` : x.n;
+const ikey = x => x.n.trim().toLowerCase()+'|'+x.u;
+
+function parseMoney(v){
+  let t = String(v).replace(/[^\d.,]/g,'');
+  if(t.includes(',')) t = t.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g,'');
+  const n = Number(t);
+  return t && Number.isFinite(n) && n>=0 && n<1e9 ? Math.round(n*100) : null;
+}
+const plain = c => (c/100).toFixed(2).replace('.',',');
+const money = c => `${(c/100).toLocaleString('de-DE',{minimumFractionDigits:2, maximumFractionDigits:2})} ${S.cur}`;
+const spent = m => S.expenses.filter(x=>x.date.startsWith(m)).reduce((a,x)=>a+x.cents,0);
+const priceOf = x => { const k = S.prices[ikey(x)]; return k ? Math.round(x.q && k.q ? k.p*x.q/k.q : k.p) : null; };
+const mealAt = (d,k) => S.meals.find(m=>m.id===S.plan[d]?.[k]);
+
+function makeList(week){
+  const need = new Map();
+  for(let i=0;i<7;i++) for(const [k] of SLOTS){
+    for(const x of mealAt(addDays(week,i),k)?.ing||[]){
+      const e = need.get(ikey(x));
+      if(e) e.q += x.q; else need.set(ikey(x), {...x});
+    }
+  }
+  S.shop = S.shop.filter(x=>x.done || x.week!==week);          // rebuild what is still to be bought
+  let n = 0;
+  for(const [key,x] of need){
+    const inCart = S.shop.filter(y=>y.week===week && ikey(y)===key);
+    const had = S.bought[week]?.[key];
+    if(!x.q){ if(inCart.length || had!==undefined) continue; }
+    else { x.q -= (had||0) + inCart.reduce((a,y)=>a+y.q,0); if(x.q<=0.001) continue; }
+    S.shop.push({id:uid(), ...x, done:false, week}); n++;
+  }
+  return n;
+}
+async function copyList(){
+  const text = 'Za kupiti:\n'+S.shop.filter(x=>!x.done).map(x=>'- '+ingLine(x)).join('\n');
+  try { await navigator.clipboard.writeText(text); toast('Lista je kopirana. Zalijepi je u poruku.'); }
+  catch { openForm('Lista za kupovinu', `<textarea class="area" readonly aria-label="Lista">${esc(text)}</textarea>`, null); }
+}
+function toastIn(msg){                                          // message inside an open dialog
+  let el = $('#dlg .err');
+  if(!el){ el = document.createElement('p'); el.className = 'muted err'; el.setAttribute('role','alert'); $('#dlg .actions').before(el); }
+  el.textContent = msg;
+}
+function finishShop(){
+  const got = S.shop.filter(x=>x.done); if(!got.length) return;
+  const known = got.reduce((a,x)=>a+(priceOf(x)||0),0);
+  openForm('Kraj kupovine', `<p class="muted">Kupljeno stavki: ${got.length}. Upiši koliko je pisalo na računu, ili ostavi prazno.</p>`+
+    field(`Iznos (${S.cur})`,'a',known?plain(known):'','text','inputmode="decimal"'),
+    f => {
+      const v = f.get('a').trim(), c = v ? parseMoney(v) : 0;
+      if(c===null){ toastIn('Upiši broj, na primjer 23,50.'); return false; }
+      if(c) S.expenses.push({id:uid(), date:today(), cents:c, cat:'Hrana', note:'Nabavka'});
+      for(const x of got) if(x.week){ const w = S.bought[x.week] ||= {}; w[ikey(x)] = (w[ikey(x)]||0)+x.q; }
+      S.shop = S.shop.filter(x=>!x.done);
+    });
+}
+function itemForm(x){
+  const k = priceOf(x);
+  openForm('Stavka', field('Šta i koliko','line',ingLine(x),'text','required maxlength="80"')+
+    field(`Cijena za tu količinu (${S.cur}), da je zapamtim`,'p',k===null?'':plain(k),'text','inputmode="decimal"'),
+    f => {
+      const n = parseIng(f.get('line')); if(!n) return false;
+      const v = f.get('p').trim(), c = v?parseMoney(v):0; if(c===null){ toastIn('Cijena mora biti broj.'); return false; }
+      Object.assign(x,n); if(c) S.prices[ikey(x)] = {p:c, q:x.q}; else delete S.prices[ikey(x)];
+    }, ()=>remove('shop',x.id,'Stavka obrisana'));
+}
+function mealForm(m){
+  const isNew = !m; m = m || {id:uid(), name:'', ing:[]};
+  openForm(isNew?'Novo jelo':'Jelo', field('Naziv','name',m.name,'text','required maxlength="80"')+
+    `<label class="f">Sastojci, jedan u redu<textarea class="area" name="ing" placeholder="500 g piletina&#10;250 g riža&#10;2 paprika">${esc(m.ing.map(ingLine).join('\n'))}</textarea></label>`,
+    f => { const name = f.get('name').trim(); if(!name) return false; Object.assign(m,{name, ing:f.get('ing').split('\n').map(parseIng).filter(Boolean)}); if(isNew) S.meals.push(m); },
+    isNew?null:()=>remove('meals',m.id,'Jelo obrisano'));
+}
+function slotForm(d,k){
+  const now = mealAt(d,k)?.id || '';
+  openForm(`${SLOTS.find(x=>x[0]===k)[1]}, ${relDate(d)}`,
+    `<label class="f">Jelo<select name="meal"><option value="">Ništa</option>${S.meals.map(m=>`<option value="${m.id}" ${m.id===now?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`+
+    field('Ili upiši novo jelo','name','','text','maxlength="80"'),
+    f => {
+      let id = f.get('meal'); const name = f.get('name').trim();
+      if(name){ const old = S.meals.find(m=>m.name.toLowerCase()===name.toLowerCase()); id = old?old.id:uid(); if(!old) S.meals.push({id, name, ing:[]}); }
+      (S.plan[d] ||= {b:'',l:'',d:''})[k] = id;
+    });
+}
+function expenseForm(x){
+  const isNew = !x; x = x || {id:uid(), date:today(), cents:0, cat:'Hrana', note:''};
+  openForm(isNew?'Novi trošak':'Trošak', field(`Iznos (${S.cur})`,'a',x.cents?plain(x.cents):'','text','required inputmode="decimal"')+
+    `<strong>Na šta</strong>`+chips('cat','radio',CATS.map(c=>[c,c]),[x.cat])+
+    field('Napomena','note',x.note,'text','maxlength="120"')+field('Datum','date',x.date,'date','required'),
+    f => { const c = parseMoney(f.get('a')); if(!c || !isDate(f.get('date'))){ toastIn('Upiši iznos veći od nule i datum.'); return false; }
+      Object.assign(x,{cents:c, cat:f.get('cat')||'Ostalo', note:f.get('note').trim(), date:f.get('date')}); if(isNew) S.expenses.push(x); },
+    isNew?null:()=>remove('expenses',x.id,'Trošak obrisan'));
+}
+function quoteForm(){
+  openForm('Moje rečenice', `<p class="muted">Upiši svoje, jednu u redu. Kad ih imaš, na panelu se smjenjuju samo tvoje.</p>
+    <textarea class="area" name="q" aria-label="Moje rečenice" maxlength="20000">${esc(S.quotes.join('\n'))}</textarea>`,
+    f => { S.quotes = f.get('q').split('\n').map(x=>x.trim().slice(0,200)).filter(Boolean).slice(0,500); });
+}
+const quoteOf = d => { const q = S.quotes.length?S.quotes:QUOTES; return q[Math.abs(diffDays('2026-01-01',d))%q.length]; };
+const seg = (action, items, now) => `<div class="seg">${items.map(([v,l])=>`<button type="button" data-a="${action}" data-v="${v}" aria-pressed="${v===now}">${l}</button>`).join('')}</div>`;
+const tile = (go, label, big, small, extra='', cls='') => `<button type="button" class="tile ${cls}" data-a="go" data-v="${go}"><span>${label}</span><b>${big}</b><small>${small}</small>${extra}</button>`;
+
+function viewHome(){
+  const d = today(), p = progress(d), rec = S.days[d]||{}, now = new Date(), m = now.getHours()*60+now.getMinutes();
+  const next = eventsOn(d).find(e=>!e.time || mins(e.time)>=m);
+  const open = tasksOn(d).filter(t=>!t.done);
+  const meals = SLOTS.map(([k,l])=>[l,mealAt(d,k)]).filter(x=>x[1]);
+  const todo = S.shop.filter(x=>!x.done), est = todo.reduce((a,x)=>a+(priceOf(x)||0),0);
+  const sp = spent(d.slice(0,7)), pct = S.budget?Math.min(100,sp/S.budget*100):0;
+  const goal = S.goals.find(g=>g.steps.some(x=>!x.done));
+  return `<header><div><h1>${S.name?`Zdravo, ${esc(S.name)}`:'Zdravo'}</h1><p>${DAYS[wd(d)]}, ${niceDate(d)} ${parseD(d).getFullYear()}.</p></div>
+      <button type="button" class="iconbtn" data-a="settings" aria-label="Postavke">${icon(I.gear)}</button></header>
+    <button type="button" class="quote" data-a="quotes" title="Upiši svoje rečenice">${esc(quoteOf(d))}</button>
+    <div class="panel">
+      ${tile('today','Dan',p.total?`${p.done} od ${p.total}`:'Prazno',p.total?'urađeno':'dodaj naviku ili obavezu',`<div class="bar"><i style="width:${p.ratio*100}%"></i></div>`)}
+      ${tile('cal','Slijedi',next?esc(next.title):'Slobodno',next?(next.time||'cijeli dan'):'ništa zakazano danas')}
+      ${tile('today','Obaveze',String(open.length),open.length?esc(open[0].title):'sve je čisto')}
+      ${tile('house:meals','Jelo danas',meals.length?esc(meals[0][1].name):'Nije isplanirano',meals.length?meals.slice(1).map(x=>esc(x[1].name)).join(', ')||meals[0][0].toLowerCase():'rasporedi sedmicu')}
+      ${tile('house:shop','Za kupiti',String(todo.length),est?`procjena od ${money(est)}`:todo.length?esc(todo.slice(0,3).map(x=>x.n).join(', ')):'lista je prazna')}
+      ${tile('house:money','Potrošeno ovaj mjesec',money(sp),S.budget?(sp>S.budget?`preko budžeta za ${money(sp-S.budget)}`:`ostalo ${money(S.budget-sp)}`):'postavi budžet',S.budget?`<div class="bar"><i class="${sp>S.budget?'over':''}" style="width:${pct}%"></i></div>`:'')}
+      ${goal?tile('prog:goals','Sljedeći korak',esc(goal.steps.find(x=>!x.done).title),esc(goal.title),'','wide'):''}
+    </div>
+    <div class="feel"><p>Kako si?</p><div class="moods">${MOODS.map((x,i)=>`<button type="button" data-a="mood" data-v="${i+1}" aria-pressed="${rec.mood===i+1}" aria-label="Raspoloženje ${i+1} od 5">${x}</button>`).join('')}</div>
+      <p>Koliko imaš energije?</p><div class="energy">${[1,2,3,4,5].map(i=>`<button type="button" data-a="energy" data-v="${i}" class="${rec.energy>=i?'on':''}" aria-pressed="${rec.energy===i}">${i}</button>`).join('')}</div></div>`;
+}
+
+function viewMeals(){
+  const w = planWeek||monday(today());
+  let days = '';
+  for(let i=0;i<7;i++){
+    const d = addDays(w,i);
+    days += `<div class="day${d===today()?' today':''}"><h3>${DAYS[i]}, ${niceDate(d)}</h3>${SLOTS.map(([k,l])=>{ const m = mealAt(d,k);
+      return `<button type="button" class="slot" data-a="slot" data-d="${d}" data-k="${k}"><span>${l}</span>${m?esc(m.name):'<span aria-label="dodaj">+</span>'}</button>`; }).join('')}</div>`;
+  }
+  return `<div class="cols"><div><div class="head"><button type="button" class="iconbtn" data-a="week" data-v="-1" aria-label="Prethodna sedmica">${icon(I.left)}</button>
+      <h2>${niceDate(w)} do ${niceDate(addDays(w,6))}</h2><button type="button" class="iconbtn" data-a="week" data-v="1" aria-label="Sljedeća sedmica">${icon(I.right)}</button></div>
+      ${days}<div class="row gap"><button type="button" class="btn primary" data-a="makeList">Napravi listu za kupovinu</button></div></div>
+    <div>${sec('Moja jela','newMeal','Novo jelo', S.meals.length?list(S.meals.map(m=>`<li><button type="button" class="grow" data-a="editMeal" data-id="${m.id}">${esc(m.name)}<small>${m.ing.length?esc(m.ing.map(x=>x.n).join(', ')):'bez sastojaka'}</small></button></li>`))
+      :'<p class="empty">Upiši jela koja stvarno kuvate, ili kreni od deset domaćih pa ih prepravi.</p>')}
+      ${S.meals.length<3?'<div class="row gap"><button type="button" class="btn" data-a="starterMeals">Dodaj 10 domaćih jela</button></div>':''}</div></div>`;
+}
+function viewShop(){
+  const rows = [...S.shop].sort((a,b)=>a.done-b.done).map(x=>{ const c = priceOf(x);
+    return `<li><button type="button" class="check${x.done?' done':''}" data-a="buy" data-id="${x.id}" aria-pressed="${x.done}" aria-label="Kupljeno: ${esc(x.n)}">${x.done?icon(I.tick):''}</button>
+      <button type="button" class="grow${x.done?' done-t':''}" data-a="editItem" data-id="${x.id}">${esc(x.n)}<small>${esc(amount(x))}${c!==null?`${x.q?', ':''}${money(c)}`:''}</small></button></li>`; });
+  const todo = S.shop.filter(x=>!x.done), priced = todo.filter(x=>priceOf(x)!==null);
+  return `<form class="quick" id="shopadd" autocomplete="off" style="margin:0 0 12px"><input id="shopq" maxlength="80" aria-label="Dodaj na listu" placeholder="2 l mlijeko"><button type="submit" aria-label="Dodaj">${icon(I.plus)}</button></form>
+    ${rows.length?list(rows):'<p class="empty">Lista je prazna. Dodaj stavku ili je napravi iz plana jela.</p>'}
+    ${priced.length?`<p class="hint">Procjena ${money(priced.reduce((a,x)=>a+priceOf(x),0))}, cijena poznata za ${priced.length} od ${todo.length}.</p>`:''}
+    <div class="row gap">${S.shop.some(x=>x.done)?'<button type="button" class="btn primary" data-a="finishShop">Završi kupovinu</button>':''}
+      ${todo.length?'<button type="button" class="btn" data-a="copyList">Kopiraj listu</button>':''}</div>`;
+}
+function viewMoney(){
+  const month = moneyMonth||today().slice(0,7), [y,mm] = month.split('-').map(Number);
+  const items = S.expenses.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date));
+  const total = spent(month);
+  const cats = CATS.map(c=>[c,items.filter(x=>x.cat===c).reduce((a,x)=>a+x.cents,0)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  return `<div class="cols"><div><div class="head"><button type="button" class="iconbtn" data-a="moneyMonth" data-v="-1" aria-label="Prethodni mjesec">${icon(I.left)}</button>
+      <h2>${MONTHS[mm-1]} ${y}.</h2><button type="button" class="iconbtn" data-a="moneyMonth" data-v="1" aria-label="Sljedeći mjesec">${icon(I.right)}</button></div>
+      <div class="goal"><p class="sum">${money(total)}</p>
+        ${S.budget?`<div class="bar"><i class="${total>S.budget?'over':''}" style="width:${Math.min(100,total/S.budget*100)}%"></i></div><p>${total>S.budget?`Preko budžeta za ${money(total-S.budget)}`:`Od ${money(S.budget)} ostalo ${money(S.budget-total)}`}</p>`:''}
+        <button type="button" class="link" data-a="budget">${S.budget?'Promijeni budžet':'Postavi budžet'}</button></div>
+      ${cats.map(([c,v])=>`<div class="goal"><div class="head" style="margin:0"><span>${c}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${v/total*100}%"></i></div></div>`).join('')}</div>
+    <div>${sec('Troškovi','newExpense','Novi trošak', items.length?list(items.map(x=>`<li><button type="button" class="grow" data-a="editExpense" data-id="${x.id}">${esc(x.note||x.cat)}<small>${esc(x.cat)}, ${niceDate(x.date)}</small></button><b>${money(x.cents)}</b></li>`))
+      :'<p class="empty">Nema troškova za ovaj mjesec.</p>')}</div></div>`;
+}
+function viewHouse(){
+  return `<header><div><h1>Kuća</h1><p>Šta se jede, šta treba i koliko košta</p></div></header>
+    ${seg('house',[['meals','Jela'],['shop','Nabavka'],['money','Troškovi']],house)}
+    ${({meals:viewMeals, shop:viewShop, money:viewMoney})[house]()}`;
+}
+function viewProgress(){
+  return seg('prog',[['stats','Pregled'],['goals','Ciljevi']],prog).replace('class="seg"','class="seg" style="margin:16px 0 0"') + (prog==='goals'?viewGoals():viewStats());
+}
+
 /* ---------- actions ---------- */
 const find = (k,id) => S[k].find(x=>x.id===id);
 const ACT = {
-  tab: el => { tab = el.dataset.v; if(tab==='today') sel = today(); if(tab==='cal') month = sel.slice(0,7); render(); scrollTo(0,0); },
+  tab: el => { tab = el.dataset.v; if(tab==='today' || tab==='home') sel = today(); if(tab==='cal') month = sel.slice(0,7); render(); scrollTo(0,0); },
   pick: el => { sel = el.dataset.d; wasFull = true; render(); },
   pickCal: el => { sel = el.dataset.d; month = sel.slice(0,7); render(); },
   month: el => { const [y,m] = month.split('-').map(Number); month = ymd(new Date(y,m-1+ +el.dataset.v,1,12)).slice(0,7); sel = month===today().slice(0,7)?today():month+'-01'; render(); },
@@ -851,7 +1096,7 @@ const ACT = {
   },
   minus: el => { const h = find('habits',el.dataset.id), c = count(h,sel); if(c>1) h.log[sel] = c-1; else delete h.log[sel]; save(); render(); },
   task: el => { const t = find('tasks',el.dataset.id); t.done = t.done?'':(sel>today()?today():sel); save(); render(); },
-  mood: el => { const d = S.days[sel] ||= {mood:0,note:''}; d.mood = d.mood===+el.dataset.v?0:+el.dataset.v; save(); render(); },
+  mood: el => { const d = dayRec(sel); d.mood = d.mood===+el.dataset.v?0:+el.dataset.v; save(); render(); },
   step: el => { const s = find('goals',el.dataset.id).steps.find(x=>x.id===el.dataset.s); s.done = !s.done; save(); render(); },
   delStep: el => { const g = find('goals',el.dataset.id), i = g.steps.findIndex(x=>x.id===el.dataset.s); const [s] = g.steps.splice(i,1); save(); render(); toast('Korak obrisan', ()=>g.steps.splice(i,0,s)); },
   newHabit: () => habitForm(), editHabit: el => habitForm(find('habits',el.dataset.id)),
@@ -876,7 +1121,25 @@ const ACT = {
     const ids = new Set(r.events.map(e=>e.id));
     S.events = [...S.events.filter(e=>!ids.has(e.id)), ...r.events]; save(); render();
     toast(`Uvezeno: ${r.events.length}.${r.simplified?` Bez ponavljanja: ${r.simplified}.`:''}`);
-  })
+  }),
+  go: el => { const [t,sub] = el.dataset.v.split(':'); tab = t; if(t==='house') house = sub; if(t==='prog') prog = sub; if(t==='today'||t==='home') sel = today(); render(); scrollTo(0,0); },
+  house: el => { house = el.dataset.v; render(); },
+  prog: el => { prog = el.dataset.v; render(); },
+  energy: el => { const d = dayRec(sel); d.energy = d.energy===+el.dataset.v?0:+el.dataset.v; save(); render(); },
+  quotes: () => quoteForm(),
+  week: el => { planWeek = addDays(planWeek||monday(today()), 7*el.dataset.v); render(); },
+  slot: el => slotForm(el.dataset.d, el.dataset.k),
+  newMeal: () => mealForm(), editMeal: el => mealForm(find('meals',el.dataset.id)),
+  starterMeals: () => { const have = new Set(S.meals.map(m=>m.name)); for(const [name,ing] of STARTER_MEALS) if(!have.has(name)) S.meals.push({id:uid(), name, ing:ing.split(';').map(parseIng).filter(Boolean)}); save(); render(); toast('Jela su dodata. Izmijeni ih po svom.'); },
+  makeList: () => { const n = makeList(planWeek||monday(today())); save(); if(n) house = 'shop'; render(); toast(n?`Na listi iz plana: ${n}`:'Nema šta dodati. Prvo rasporedi jela sa sastojcima.'); },
+  buy: el => { const x = find('shop',el.dataset.id); x.done = !x.done; save(); render(); },
+  editItem: el => itemForm(find('shop',el.dataset.id)),
+  copyList: () => copyList(),
+  finishShop: () => finishShop(),
+  moneyMonth: el => { const [y,m] = (moneyMonth||today().slice(0,7)).split('-').map(Number); moneyMonth = ymd(new Date(y,m-1+ +el.dataset.v,1,12)).slice(0,7); render(); },
+  newExpense: () => expenseForm(), editExpense: el => expenseForm(find('expenses',el.dataset.id)),
+  budget: () => openForm('Mjesečni budžet', field(`Koliko planiraš potrošiti (${S.cur})`,'b',S.budget?plain(S.budget):'','text','inputmode="decimal"'),
+    f => { const v = f.get('b').trim(); const c = v?parseMoney(v):0; if(c===null){ toastIn('Upiši broj, na primjer 800.'); return false; } S.budget = c; })
 };
 function pickFile(accept, then){
   const f = $('#file'); f.accept = accept; f.value = '';
@@ -887,11 +1150,15 @@ function pickFile(accept, then){
 document.addEventListener('click', ev => { const el = ev.target.closest('[data-a]'); if(el && !el.disabled) ACT[el.dataset.a]?.(el); });
 document.addEventListener('input', ev => {
   if(ev.target.id==='q'){ draft = ev.target.value; $('#hint').textContent = describe(parseQuick(draft,sel)); }
-  else if(ev.target.id==='note'){ (S.days[sel] ||= {mood:0,note:''}).note = ev.target.value; save(); }
+  else if(ev.target.id==='note'){ dayRec(sel).note = ev.target.value; save(); }
 });
 document.addEventListener('submit', ev => {
   const form = ev.target;
-  if(form.id==='quick'){
+  if(form.id==='shopadd'){
+    ev.preventDefault();
+    const x = parseIng($('#shopq').value); if(!x) return;
+    S.shop.push({id:uid(), ...x, done:false, week:''}); save(); render(); $('#shopq').focus();
+  } else if(form.id==='quick'){
     ev.preventDefault();
     const p = parseQuick(draft,sel); if(!p) return;
     addParsed(p); draft = ''; save(); render(); toast(describe(p));
@@ -906,6 +1173,7 @@ addEventListener('storage', ev => { if(ev.key===KEY){ S = load(); render(); } })
 addEventListener('hashchange', readChallenge);
 function tick(){
   if(today()!==shownDay){ if(sel===shownDay) sel = today(); shownDay = today(); if(!$('#dlg').open) render(); return; }
+  if(tab==='home' && !$('#dlg').open) return render();
   if(tab==='today' && sel===today() && $('#dialbox')){ $('#dialbox').innerHTML = dial(sel); $('#next').innerHTML = nextLine(sel); }
 }
 setInterval(tick, 30000);
